@@ -7,6 +7,7 @@ CREATE TABLE users (
 	full_name VARCHAR(120) NOT NULL, 
 	username VARCHAR(40) NOT NULL, 
 	email VARCHAR(190) NOT NULL, 
+	phone VARCHAR(20), 
 	password_hash VARCHAR(100) NOT NULL, 
 	`role` ENUM('candidate','hr') NOT NULL, 
 	created_at DATETIME NOT NULL, 

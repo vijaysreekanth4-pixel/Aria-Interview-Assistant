@@ -10,6 +10,9 @@ from ..domains import DEFAULT_DOMAIN, DOMAINS
 from ..models import Interview, Job, User
 from ..resume import extract_text
 from ..service import full_report
+import secrets
+
+from ..auth import hash_password
 from .auth import EMAIL_RE
 
 router = APIRouter(prefix="/api/hr", tags=["hr"])
@@ -107,3 +110,19 @@ def delete_interview(iv_id: int, db: Session = Depends(get_db), _: User = Depend
         db.commit()
         rag.delete_index(iv_id)
     return {"ok": True}
+
+
+class ResetIn(BaseModel):
+    email: str
+
+
+@router.post("/reset-password")
+def reset_password(body: ResetIn, db: Session = Depends(get_db), _: User = Depends(require_hr)):
+    """Forgot password: HR gives the candidate a temporary password (the app has no email service)."""
+    u = db.scalar(select(User).where(User.email == body.email.strip().lower()))
+    if not u or u.role != "candidate":
+        raise HTTPException(404, "No candidate account with that email.")
+    temp = "Aria-" + secrets.token_urlsafe(6)
+    u.password_hash = hash_password(temp)
+    db.commit()
+    return {"email": u.email, "tempPassword": temp}

@@ -97,12 +97,16 @@ def embeddings():
 _DEMO_Q = [
     ("Introduction", "Hi {first}, I'm Aria. Thanks for joining today. Could you introduce yourself and tell me what interests you about this role?",
      "A short, structured intro: education, the most relevant project or internship, key skills for the role, and a clear reason for applying."),
-    ("Python", "Your resume mentions a FastAPI event registration app. How did you structure the project, and how did you handle input validation?",
-     "Separate routers, models and services; Pydantic models validate request bodies and return 422 on bad input; dependencies for DB sessions and auth; tests with TestClient."),
+    ("Resume project", "Your resume mentions a project you built. Pick the one you're proudest of: what problem did it solve, and what was your part in it?",
+     "Names the project and the problem, the tech stack, their own contribution (not just the team's), one hard decision and the result, ideally with a number."),
+    ("Python", "In a FastAPI app, how do you validate the data a user sends, and what does the API return when it's invalid?",
+     "Pydantic models on the request body validate types and rules automatically; invalid input returns 422 with details; custom validators for business rules."),
     ("REST APIs", "Say a user tries to register for an event that's already full. Which HTTP status code would your API return, and why?",
      "409 Conflict (or 422 with a clear error body), because the request is valid but conflicts with the current state; return a consistent JSON error with a message the frontend can show."),
     ("SQL", "How would you find every event that has more registrations than seats, using SQL?",
      "JOIN events with registrations, GROUP BY event id, and use HAVING COUNT(*) > seats; add an index on registrations.event_id for speed."),
+    ("Teamwork", "Tell me about a time you disagreed with a teammate. How did you handle it?",
+     "STAR: the situation, listening to their view, using data or a quick test to decide, agreeing on a way forward, and the outcome; stays respectful."),
     ("Problem solving", "Tell me about a bug that took you a long time to find. How did you track it down?",
      "STAR format: the situation, how they reproduced it, narrowed it down with logs or a debugger, the root cause, the fix, and what they changed to prevent it."),
     ("Closing", "That's all from my side. Do you have any questions for us, or anything you'd like to add?",
@@ -110,10 +114,12 @@ _DEMO_Q = [
 ]
 _DEMO_EVAL = [
     ("Not applicable", 80, "Clear introduction with a relevant project; could mention the role more directly.", [], 7),
-    ("Correct", 86, "Good structure and correct use of Pydantic validation; testing was not mentioned.", [], 8),
+    ("Correct", 84, "Clear problem and personal contribution; add a measurable result.", [], 8),
+    ("Correct", 86, "Good use of Pydantic validation and 422; testing was not mentioned.", [], 8),
     ("Partly correct", 55, "Chose 400 instead of 409 Conflict; the explanation of error bodies was good.", [("i has return", "I returned", "verb tense")], 6),
     ("Correct", 90, "Correct JOIN, GROUP BY and HAVING; also mentioned indexing.", [], 8),
-    ("Partly correct", 62, "Real example, but the debugging steps were vague and there was no clear result.", [("we was checking", "we were checking", "subject-verb agreement"), ("more faster", "faster", "double comparative")], 6),
+    ("Partly correct", 65, "Honest example, but the outcome and what you learned were missing.", [("me and him decided", "he and I decided", "pronoun order")], 7),
+    ("Incorrect", 35, "No concrete bug or steps were described.", [("we was checking", "we were checking", "subject-verb agreement"), ("more faster", "faster", "double comparative")], 5),
     ("Not applicable", 75, "Asked a relevant question about the team's code review process.", [], 7),
 ]
 

@@ -1,3 +1,4 @@
+document.documentElement.dataset.theme = "dark";   // one look everywhere: navy with the flowing blue lines
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";

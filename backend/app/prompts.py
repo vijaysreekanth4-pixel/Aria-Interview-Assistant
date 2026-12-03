@@ -34,10 +34,12 @@ QUESTION_PROMPT = ChatPromptTemplate.from_messages([
      "Write question {number} of {total}.\n"
      "Rules:\n"
      "- Q1: greet {first_name} by first name and ask them to introduce themselves.\n"
-     "- Middle questions: cover the skills one by one at {level} difficulty for the {domain} domain; mix technical and "
-     "real-situation questions; use real details from the resume (projects, tools, internships).\n"
+     "- Middle questions: a mix of (a) questions about the candidate's own RESUME (their projects, tools, internships, "
+     "using real details), (b) ROLE questions on the skills one by one at {level} difficulty for the {domain} domain, and "
+     "(c) a few GENERAL interview questions (strengths, teamwork, a challenge they faced, why this role).\n"
+     "- NEVER repeat or rephrase a question that was already asked in this conversation; every question must be new.\n"
      "- {direction}\n"
-     "- You may briefly acknowledge the last answer but never say whether it was right.\n"
+     "- Do not acknowledge or judge the last answer (the app tells the candidate if it was correct); just ask the question.\n"
      "- Question {total} (the last) asks if they have any questions or anything to add.\n"
      "Also write the model answer an interviewer expects for this exact question."),
 ])

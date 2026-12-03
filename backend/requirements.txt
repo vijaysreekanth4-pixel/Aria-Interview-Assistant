@@ -1,21 +1,22 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-python-multipart>=0.0.9
-sqlalchemy>=2.0
-pymysql>=1.1
-cryptography>=42          # needed by PyMySQL for MySQL 8 auth
-bcrypt>=4.1
-pyjwt>=2.8
-python-dotenv>=1.0
-pypdf>=4.0
-python-docx>=1.1
-langchain>=0.3
-langchain-core>=0.3
-langchain-openai>=0.2
-langchain-text-splitters>=0.3
-langgraph>=0.2
-faiss-cpu>=1.8
-numpy>=1.26
-edge-tts>=6.1          # free neural voice for Aria
-httpx>=0.27            # talks to the avatar video service
-psycopg2-binary>=2.9
+# Exact versions tested together (Dec 2026)
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+sqlalchemy==2.1.9
+pymysql==1.2.4
+cryptography==51.0.0          # needed by PyMySQL for MySQL 8 auth
+bcrypt==5.1.0
+pyjwt==2.15.1
+python-dotenv==1.2.4
+pypdf==7.2.0
+python-docx==1.2.0
+langchain==1.5.2
+langchain-core==1.8.5
+langchain-openai==1.8.5
+langchain-text-splitters==1.2.0
+langgraph==1.2.25
+faiss-cpu==1.16.0
+numpy==2.5.5
+edge-tts==7.4.2          # free neural voice for Aria
+httpx==0.29.0            # talks to the avatar video service
+psycopg2-binary==2.9.13

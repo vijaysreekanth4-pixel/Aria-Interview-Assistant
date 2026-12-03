@@ -2,7 +2,8 @@ import { createContext, lazy, Suspense, useContext, useEffect, useState } from "
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api.js";
 import AuthPage from "./pages/AuthPage.jsx";
-import CandidateHome from "./pages/CandidateHome.jsx";
+import WaveBackground from "./components/WaveBackground.jsx";
+import StartPage from "./pages/StartPage.jsx";
 const InterviewRoom = lazy(() => import("./pages/InterviewRoom.jsx"));   // interview room loads only when needed
 const ReportPage = lazy(() => import("./pages/ReportPage.jsx"));            // charts load only here
 import HRDashboard from "./pages/HRDashboard.jsx";
@@ -17,11 +18,12 @@ export default function App() {
   const logout = async () => { window.speechSynthesis?.cancel(); await api("/api/auth/logout", { method: "POST" }).catch(() => {}); setUser(null); nav("/login"); };
 
   if (user === undefined) return <div className="wrap"><p className="hint">Loading…</p></div>;
-  const home = !user ? "/login" : user.role === "hr" ? "/hr" : "/home";
+  const home = !user ? "/login" : user.role === "hr" ? "/hr" : "/start";
   const need = (role, el) => (!user ? <Navigate to="/login" /> : user.role !== role ? <Navigate to={home} /> : el);
 
   return (
     <AuthCtx.Provider value={{ user, setUser, logout }}>
+      <WaveBackground />
       <div className="wrap">
         <header>
           <div className="brand">
@@ -33,7 +35,8 @@ export default function App() {
         <Suspense fallback={<p className="hint">Loading…</p>}>
         <Routes>
           <Route path="/login" element={user ? <Navigate to={home} /> : <AuthPage />} />
-          <Route path="/home" element={need("candidate", <CandidateHome />)} />
+          <Route path="/start" element={need("candidate", <StartPage />)} />
+          <Route path="/home" element={<Navigate to="/start" replace />} />
           <Route path="/interview/:id" element={need("candidate", <InterviewRoom />)} />
           <Route path="/report/:id" element={need("candidate", <ReportPage forHR={false} />)} />
           <Route path="/hr" element={need("hr", <HRDashboard />)} />

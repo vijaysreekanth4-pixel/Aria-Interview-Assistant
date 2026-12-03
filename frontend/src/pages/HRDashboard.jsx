@@ -29,11 +29,18 @@ export default function HRDashboard() {
 
   async function saveJob(e) {
     e.preventDefault(); setJobMsg({ err: "", ok: "" });
+    if (!job.title.trim()) return setJobMsg({ err: "Enter the job role.", ok: "" });
+    if (!job.skills.trim()) return setJobMsg({ err: "Enter at least one skill to assess.", ok: "" });
     try { await api("/api/hr/jobs", { body: { ...job, questions: +job.questions } }); setJob(emptyJob); setJobMsg({ err: "", ok: "Role saved." }); load(); }
     catch (e2) { setJobMsg({ err: e2.message, ok: "" }); }
   }
   async function shortlist(e) {
-    e.preventDefault(); setInvMsg({ err: "", ok: "" }); setBusy(true);
+    e.preventDefault(); setInvMsg({ err: "", ok: "" });
+    if (!inv.jobId) return setInvMsg({ err: "Add a role first.", ok: "" });
+    if (!inv.name.trim()) return setInvMsg({ err: "Enter the candidate's name.", ok: "" });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inv.email.trim())) return setInvMsg({ err: "Enter the candidate's email address.", ok: "" });
+    if (!file && inv.resume.trim().length < 30) return setInvMsg({ err: "Upload the resume file, or paste the resume text.", ok: "" });
+    setBusy(true);
     const fd = new FormData();
     fd.append("job_id", inv.jobId); fd.append("candidate_name", inv.name); fd.append("email", inv.email);
     if (file) fd.append("resume_file", file); else fd.append("resume_text", inv.resume);
@@ -42,6 +49,12 @@ export default function HRDashboard() {
       setInvMsg({ err: "", ok: `Shortlisted. Ask ${inv.name || "the candidate"} to sign up at this site with ${inv.email}.` });
       setInv(v => ({ ...v, name: "", email: "", resume: "" })); setFile(null); e.target.reset?.(); load();
     } catch (e2) { setInvMsg({ err: e2.message, ok: "" }); } finally { setBusy(false); }
+  }
+  const [rp, setRp] = useState({ email: "", err: "", temp: "" });
+  async function resetPw(e) {
+    e.preventDefault(); setRp(r => ({ ...r, err: "", temp: "" }));
+    try { const r = await api("/api/hr/reset-password", { body: { email: rp.email } }); setRp({ email: "", err: "", temp: `${r.email} → temporary password: ${r.tempPassword}` }); }
+    catch (e2) { setRp(r => ({ ...r, err: e2.message })); }
   }
   const sj = k => e => setJob({ ...job, [k]: e.target.value });
   const si = k => e => setInv({ ...inv, [k]: e.target.value });
@@ -79,6 +92,16 @@ export default function HRDashboard() {
           <p className="hint" style={{ margin: 0 }}>The resume is indexed into FAISS so Aria's questions come from it. The candidate signs up with this email and sees the interview straight away.</p>
         </form>
       </div>
+
+      <form className="panel stack" onSubmit={resetPw} noValidate>
+        <h3>Reset a candidate's password</h3>
+        <p className="hint" style={{ margin: 0 }}>When a candidate forgets their password, enter their email. Give them the temporary password; they sign in with it.</p>
+        <div className="row">
+          <input aria-label="Candidate email" type="email" placeholder="candidate@email.com" value={rp.email} onChange={e => setRp({ ...rp, email: e.target.value })} style={{ flex: 1, minWidth: 200 }} />
+          <button className="btn" type="submit">Reset password</button>
+        </div>
+        <div className="err">{rp.err}</div>{rp.temp && <div className="ok"><b>{rp.temp}</b></div>}
+      </form>
 
       <div className="panel stack">
         <div className="row" style={{ justifyContent: "space-between" }}><h2>Candidates</h2>

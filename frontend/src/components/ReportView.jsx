@@ -53,7 +53,7 @@ export default function ReportView({ r, forHR }) {
                 <XAxis dataKey="name" tickLine={false} />
                 <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} />
                 <Tooltip formatter={(v, _n, p) => [`${v}%  (${p.payload.verdict})`, p.payload.focus || "Correctness"]} />
-                <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={44} label={{ position: "top", className: "recharts-text" }}>
+                <Bar isAnimationActive={false} dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={44} label={{ position: "top", className: "recharts-text" }}>
                   {barData.map((d, i) => <Cell key={i} fill={VCOLOR[d.verdict] || "var(--muted)"} />)}
                 </Bar>
               </BarChart>
@@ -79,7 +79,7 @@ export default function ReportView({ r, forHR }) {
             <div className="chart-box"><ResponsiveContainer>
               <RadarChart data={radarData} outerRadius="72%">
                 <PolarGrid /><PolarAngleAxis dataKey="skill" /><PolarRadiusAxis domain={[0, 10]} tickCount={6} />
-                <Radar dataKey="score" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.3} />
+                <Radar isAnimationActive={false} dataKey="score" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.3} />
                 <Tooltip />
               </RadarChart>
             </ResponsiveContainer></div>
@@ -87,7 +87,7 @@ export default function ReportView({ r, forHR }) {
         </div>
         <div className="fb-card"><b>Answer results</b>
           {pieData.length ? <div className="chart-box"><ResponsiveContainer>
-            <PieChart><Pie data={pieData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={2} >
+            <PieChart><Pie isAnimationActive={false} data={pieData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={2} >
               {pieData.map(d => <Cell key={d.name} fill={VCOLOR[d.name]} />)}</Pie><Tooltip /></PieChart>
           </ResponsiveContainer></div> : <p className="hint">No graded answers.</p>}
           {pieData.length > 0 && <div className="legend" style={{ justifyContent: "center" }}>{pieData.map(d =>
@@ -103,7 +103,7 @@ export default function ReportView({ r, forHR }) {
               <XAxis type="number" domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} tickLine={false} />
               <YAxis type="category" dataKey="criterion" width={170} tickLine={false} />
               <Tooltip formatter={v => [`${v} / 5`, "Average"]} />
-              <Bar dataKey="score" fill="var(--accent)" radius={[0, 4, 4, 0]} maxBarSize={22} label={{ position: "right", className: "recharts-text" }} />
+              <Bar isAnimationActive={false} dataKey="score" fill="var(--accent)" radius={[0, 4, 4, 0]} maxBarSize={22} label={{ position: "right", className: "recharts-text" }} />
             </BarChart>
           </ResponsiveContainer></div>
         </div>
@@ -118,23 +118,31 @@ export default function ReportView({ r, forHR }) {
       <div className="grid2"><div><h3>Strengths</h3><List items={r.strengths} /></div><div><h3>{forHR ? "Concerns" : "To improve"}</h3><List items={r.concerns} /></div></div>
       {forHR && r.next_round_focus?.length > 0 && <div><h3>Probe in next round</h3><List items={r.next_round_focus} /></div>}
 
-      <h3>Every question, with its model answer</h3>
+      <h3>Every question with its answer</h3>
       <div className="stack">
-        {T.map((t, i) => (
-          <div className="qa" key={i}>
+        {T.map((t, i) => {
+          const graded = t.verdict && t.verdict !== "Not applicable";
+          const right = t.verdict === "Correct";
+          return (
+          <div className={`qa ${right ? "is-right" : graded ? "is-wrong" : ""}`} key={i}>
             <div className="row" style={{ justifyContent: "space-between" }}><b>Q{i + 1}{t.focus ? ` · ${t.focus}` : ""}</b>
               <span className="row" style={{ gap: 8 }}><span className="hint">{t.mode === "voice" ? "spoken" : "typed"}</span>
-                {t.verdict && <span className={`pill p-${VCLS[t.verdict] || "na"}`}>{t.verdict}{t.correctness >= 0 ? ` · ${t.correctness}%` : ""}</span>}</span></div>
-            <div>{t.q}</div>
-            <div className="ans"><span className="hint">Answer given:</span> {t.a}</div>
+                {t.verdict && <span className={`pill p-${VCLS[t.verdict] || "na"}`}>{t.verdict === "Incorrect" ? "Wrong" : t.verdict}{graded && t.correctness >= 0 ? ` · ${t.correctness}%` : ""}</span>}</span></div>
+            <div className="qtext">{t.q}</div>
+            {right ? (
+              <div className="ans ans-right"><span className="albl">✓ Your answer (correct)</span>{t.a}</div>
+            ) : (<>
+              <div className={`ans ${graded ? "ans-wrong" : ""}`}><span className="albl">Your answer</span>{t.a}</div>
+              {graded && (t.model_answer || t.expected) && <div className="ans ans-right"><span className="albl">✓ Correct answer</span>{t.model_answer || t.expected}</div>}
+            </>)}
             {t.feedback && <div><span className="hint">Feedback:</span> {t.feedback}</div>}
-            {t.model_answer && <div className="ans" style={{ background: "var(--good-soft)" }}><span className="hint">Model answer:</span> {t.model_answer}</div>}
             {t.rubric?.length > 0 && t.verdict !== "Not applicable" && <div className="row" style={{ gap: 6 }}>
               {t.rubric.map(x => <span key={x.criterion} className="pill p-na" title={x.criterion}>{x.criterion}: {x.score}/5</span>)}</div>}
             {t.grammar?.length > 0 && <div className="gm"><span className="hint">Grammar:</span>{t.grammar.map((g, k) =>
               <div key={k}><s>{g.wrong}</s> → <b>{g.right}</b>{g.why && <span className="hint"> ({g.why})</span>}</div>)}</div>}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

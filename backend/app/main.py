@@ -28,6 +28,10 @@ app.include_router(media.router)
 @app.on_event("startup")
 def startup():
     Base.metadata.create_all(engine)
+    from sqlalchemy import inspect, text
+    if "phone" not in {c["name"] for c in inspect(engine).get_columns("users")}:   # older databases
+        with engine.begin() as con:
+            con.execute(text("ALTER TABLE users ADD COLUMN phone VARCHAR(20)"))
     settings.FAISS_DIR.mkdir(parents=True, exist_ok=True)
     settings.MEDIA_DIR.mkdir(parents=True, exist_ok=True)
     from .speech import cleanup

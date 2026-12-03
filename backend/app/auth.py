@@ -24,11 +24,13 @@ def check_password(pw: str, hashed: str) -> bool:
         return False
 
 
-def set_session(resp: Response, user: User) -> None:
-    exp = datetime.now(timezone.utc) + timedelta(hours=settings.JWT_HOURS)
+def set_session(resp: Response, user: User, remember: bool = False) -> None:
+    """remember=True keeps the user signed in for 30 days; otherwise the cookie ends with the browser session."""
+    hours = 24 * 30 if remember else settings.JWT_HOURS
+    exp = datetime.now(timezone.utc) + timedelta(hours=hours)
     token = jwt.encode({"sub": str(user.id), "role": user.role, "exp": exp}, settings.JWT_SECRET, algorithm="HS256")
     resp.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=settings.COOKIE_SECURE,
-                    max_age=settings.JWT_HOURS * 3600, path="/")
+                    max_age=hours * 3600 if remember else None, path="/")
 
 
 def clear_session(resp: Response) -> None:

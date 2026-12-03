@@ -82,11 +82,22 @@ def ask_question(s: InterviewState) -> dict[str, Any]:
     i, n = len(turns), j["num_questions"]
     ev = s.get("evaluation") or {}
     follow = bool(ev.get("needs_follow_up")) and i < n - 1 and not (len(turns) >= 2 and turns[-2].get("needs_follow_up"))
-    q: Question = structured(Question, QUESTION_PROMPT, {
-        **_job_vars(s), "history": conversation_memory(turns).messages,
-        "number": i + 1, "total": n, "first_name": s["candidate_name"].split(" ")[0],
-        "direction": "The last answer was weak: ask ONE short follow-up on it." if follow else "Move to the next skill not yet covered."})
+    direction = "The last answer was weak: ask ONE short follow-up on it." if follow else "Move to the next skill or topic not yet covered."
+    asked = [t.get("q", "") for t in turns]
+    for _ in range(3):   # never repeat a question: retry if it matches one already asked
+        q: Question = structured(Question, QUESTION_PROMPT, {
+            **_job_vars(s), "history": conversation_memory(turns).messages,
+            "number": i + 1, "total": n, "first_name": s["candidate_name"].split(" ")[0], "direction": direction})
+        if not any(_similar(q.question, a) for a in asked):
+            break
+        direction = "That question was ALREADY ASKED. Ask a completely different question on a different topic."
     return {"question": q.model_dump()}
+
+
+def _similar(a: str, b: str) -> bool:
+    import re
+    wa, wb = set(re.findall(r"[a-z0-9]+", a.lower())), set(re.findall(r"[a-z0-9]+", b.lower()))
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) > 0.6
 
 
 def final_report(s: InterviewState) -> dict[str, Any]:

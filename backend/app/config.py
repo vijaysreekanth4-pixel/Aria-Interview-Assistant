@@ -12,8 +12,10 @@ class Settings:
     # MySQL, e.g. mysql+pymysql://aria:aria_pass@localhost:3306/aria
     DATABASE_URL: str = os.getenv("DATABASE_URL", "mysql+pymysql://aria:aria_pass@localhost:3306/aria")
     # Hosting (e.g. Render) gives a PostgreSQL URL; SQLAlchemy needs the "postgresql://" spelling
-    if DATABASE_URL.startswith("postgres://"):
-        DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
+    # (and must name the psycopg2 driver explicitly: newer SQLAlchemy defaults to a different one)
+    for _p in ("postgres://", "postgresql://"):
+        if DATABASE_URL.startswith(_p):
+            DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len(_p):]
 
     # OpenAI (GPT-4o for the interviewer, text-embedding-3-small for RAG)
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
@@ -64,5 +66,7 @@ class Settings:
 
 settings = Settings()
 
-if not settings.MOCK_AI and not settings.OPENAI_API_KEY:
-    raise RuntimeError("OPENAI_API_KEY is missing. Add it to backend/.env, or set MOCK_AI=1 to try the app without a key.")
+if not settings.MOCK_AI and (not settings.OPENAI_API_KEY or settings.OPENAI_API_KEY.lower() in ("none", "-")):
+    # No OpenAI key: start in demo mode instead of crashing (add a real key later to switch to GPT-4o)
+    print("WARNING: OPENAI_API_KEY is missing, so Aria runs in demo mode (MOCK_AI=1). Add a key to use GPT-4o.")
+    settings.MOCK_AI = True

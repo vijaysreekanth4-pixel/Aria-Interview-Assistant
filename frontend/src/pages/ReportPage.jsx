@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Stepper from "../components/Stepper.jsx";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import ReportView from "../components/ReportView.jsx";
@@ -12,7 +13,11 @@ export default function ReportPage({ forHR }) {
   }, [id, forHR]);
   return (
     <section className="stack">
-      <div><Link className="linkbtn" to={forHR ? "/hr" : "/home"}>← Back</Link></div>
+      {!forHR && <Stepper step={4} />}
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <Link className="linkbtn" to={forHR ? "/hr" : "/start"}>← Back</Link>
+        {!forHR && <Link className="btn primary" to="/start">Start a new interview</Link>}
+      </div>
       {err ? <div className="notice">{err}</div> : !r ? <p className="hint">Loading report…</p> : <ReportView r={r} forHR={forHR} />}
     </section>
   );

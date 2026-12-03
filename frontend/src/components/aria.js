@@ -2,7 +2,7 @@
 // While she speaks, the jaw region of the photo opens and closes with each syllable; she blinks and moves slightly.
 // The face geometry (Aria.M) is in the photo's pixels — if you change the photo, update those numbers.
 // (When the free SadTalker service is running, InterviewRoom plays its talking video on top instead.)
-export const FACE_URL = "/avatars/aria-face.jpg";
+export const FACE_URL = "/avatars/aria-wide.jpg";   // wide video-call framing
 
 export class Aria {
   constructor() { this.ready = false; this.timers = []; this.listeners = []; this.voice = null; this.pulses = []; this.open = 0; this.talking = false;
@@ -22,8 +22,8 @@ export class Aria {
 
   dispose() { this.stop(); cancelAnimationFrame(this.raf); this.cv?.remove(); }
 
-  static M = { x0: 118, x1: 214, cx: 166, lipTop: 296, lipMid: 310, y2: 402, maxOpen: 13,
-    eyes: [{ x: 90, w: 56, y: 185, h: 9, c: 22 }, { x: 178, w: 60, y: 180, h: 6, c: 28 }] };
+  static M = { x0: 454, x1: 550, cx: 502, lipTop: 296, lipMid: 310, y2: 402, maxOpen: 13,
+    eyes: [{ x: 426, w: 56, y: 185, h: 9, c: 22 }, { x: 514, w: 60, y: 180, h: 6, c: 28 }] };
   draw(now) {
     const { ctx, img } = this, M = Aria.M, W = img.naturalWidth, H = img.naturalHeight;
     let target = 0;
