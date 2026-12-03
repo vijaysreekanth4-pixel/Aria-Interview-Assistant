@@ -1,0 +1,160 @@
+"""GPT-4o via LangChain, with typed (structured) outputs. MOCK_AI=1 returns fake data for local testing."""
+from typing import Literal, TypeVar
+
+from pydantic import BaseModel, Field
+
+from .config import settings
+
+# ---------------------------------------------------------------------------
+# Output schemas
+# ---------------------------------------------------------------------------
+
+
+class Question(BaseModel):
+    question: str = Field(description="What Aria says: natural, 1-3 sentences, no lists or emojis")
+    focus: str = Field(description="Skill or area this question tests")
+    expected_answer: str = Field(description="Model answer: 2-4 sentences with the key points a strong answer covers")
+
+
+class GrammarFix(BaseModel):
+    wrong: str = Field(description="Exact phrase from the answer")
+    right: str = Field(description="Corrected phrase")
+    why: str = Field(description="Very short reason")
+
+
+class RubricScore(BaseModel):
+    criterion: str
+    score: int = Field(ge=1, le=5)
+
+
+class AnswerEval(BaseModel):
+    verdict: Literal["Correct", "Partly correct", "Incorrect", "Not applicable"]
+    correctness: int = Field(ge=0, le=100, description="How much of the answer is correct and complete vs the model answer")
+    feedback: str = Field(description="One sentence: what was right or missing")
+    ideal_answer: str = Field(description="The model answer, improved if needed")
+    grammar: list[GrammarFix] = Field(default_factory=list, description="Real grammar / word-choice mistakes only, max 4")
+    fluency: int = Field(ge=1, le=10, description="Clarity and flow of expression")
+    needs_follow_up: bool = Field(description="True if the answer was vague or wrong and one short follow-up would help")
+    rubric: list[RubricScore] = Field(default_factory=list, description="One 1-5 score per rubric criterion, in the order given")
+
+
+class SkillScore(BaseModel):
+    skill: str
+    score: int = Field(ge=1, le=10)
+    note: str
+
+
+class FinalReport(BaseModel):
+    overall: int = Field(ge=0, le=100)
+    recommendation: Literal["Shortlist", "Hold", "Reject"]
+    summary: str = Field(description="3-4 sentences for HR")
+    skill_scores: list[SkillScore]
+    strengths: list[str]
+    concerns: list[str]
+    next_round_focus: list[str]
+    improvements: list[str] = Field(description="Improvement suggestions for the candidate, highest-impact first (3-5)")
+    grammar_score: int = Field(ge=0, le=100)
+    fluency_score: int = Field(ge=0, le=100)
+    language_summary: str = Field(description="Two sentences on the candidate's English and communication")
+
+
+T = TypeVar("T", bound=BaseModel)
+
+# ---------------------------------------------------------------------------
+# Calls
+# ---------------------------------------------------------------------------
+_llm = None
+
+
+def chat_model():
+    global _llm
+    if _llm is None:
+        from langchain_openai import ChatOpenAI
+        _llm = ChatOpenAI(model=settings.LLM_MODEL, temperature=0.4, api_key=settings.OPENAI_API_KEY, timeout=60, max_retries=2)
+    return _llm
+
+
+def structured(schema: type[T], prompt, variables: dict) -> T:
+    """Fill a LangChain ChatPromptTemplate and get a typed answer from GPT-4o."""
+    if settings.MOCK_AI:
+        return _mock(schema, prompt.format(**variables))
+    chain = prompt | chat_model().with_structured_output(schema)
+    return chain.invoke(variables)
+
+
+def embeddings():
+    if settings.MOCK_AI:
+        from langchain_core.embeddings import DeterministicFakeEmbedding
+        return DeterministicFakeEmbedding(size=256)
+    from langchain_openai import OpenAIEmbeddings
+    return OpenAIEmbeddings(model=settings.EMBEDDING_MODEL, api_key=settings.OPENAI_API_KEY)
+
+
+# ---------------------------------------------------------------------------
+# Mock data (MOCK_AI=1)
+# ---------------------------------------------------------------------------
+# Demo script used when MOCK_AI=1: realistic questions and grades so the flow can be shown without an API key.
+_DEMO_Q = [
+    ("Introduction", "Hi {first}, I'm Aria. Thanks for joining today. Could you introduce yourself and tell me what interests you about this role?",
+     "A short, structured intro: education, the most relevant project or internship, key skills for the role, and a clear reason for applying."),
+    ("Python", "Your resume mentions a FastAPI event registration app. How did you structure the project, and how did you handle input validation?",
+     "Separate routers, models and services; Pydantic models validate request bodies and return 422 on bad input; dependencies for DB sessions and auth; tests with TestClient."),
+    ("REST APIs", "Say a user tries to register for an event that's already full. Which HTTP status code would your API return, and why?",
+     "409 Conflict (or 422 with a clear error body), because the request is valid but conflicts with the current state; return a consistent JSON error with a message the frontend can show."),
+    ("SQL", "How would you find every event that has more registrations than seats, using SQL?",
+     "JOIN events with registrations, GROUP BY event id, and use HAVING COUNT(*) > seats; add an index on registrations.event_id for speed."),
+    ("Problem solving", "Tell me about a bug that took you a long time to find. How did you track it down?",
+     "STAR format: the situation, how they reproduced it, narrowed it down with logs or a debugger, the root cause, the fix, and what they changed to prevent it."),
+    ("Closing", "That's all from my side. Do you have any questions for us, or anything you'd like to add?",
+     "A thoughtful question about the team, the work or growth, or a brief summary of why they fit the role."),
+]
+_DEMO_EVAL = [
+    ("Not applicable", 80, "Clear introduction with a relevant project; could mention the role more directly.", [], 7),
+    ("Correct", 86, "Good structure and correct use of Pydantic validation; testing was not mentioned.", [], 8),
+    ("Partly correct", 55, "Chose 400 instead of 409 Conflict; the explanation of error bodies was good.", [("i has return", "I returned", "verb tense")], 6),
+    ("Correct", 90, "Correct JOIN, GROUP BY and HAVING; also mentioned indexing.", [], 8),
+    ("Partly correct", 62, "Real example, but the debugging steps were vague and there was no clear result.", [("we was checking", "we were checking", "subject-verb agreement"), ("more faster", "faster", "double comparative")], 6),
+    ("Not applicable", 75, "Asked a relevant question about the team's code review process.", [], 7),
+]
+
+
+def _qnum(prompt):
+    import re
+    m = re.search(r"Write question (\d+) of (\d+)", prompt)
+    return (int(m.group(1)), int(m.group(2))) if m else (1, 6)
+
+
+def _mock(schema, prompt):
+    import re
+    if schema is Question:
+        i, n = _qnum(prompt)
+        k = len(_DEMO_Q) - 1 if i == n else min(i - 1, len(_DEMO_Q) - 2)
+        focus, q, exp = _DEMO_Q[k]
+        m = re.search(r"greet (\S+) by first name", prompt)
+        return Question(question=q.format(first=m.group(1) if m else "there"), focus=focus, expected_answer=exp)
+    if schema is AnswerEval:
+        focus = (re.search(r"FOCUS: (.*)", prompt) or [None, ""])[1].strip()
+        k = next((i for i, d in enumerate(_DEMO_Q) if d[0] == focus), 0)
+        verdict, pct, fb, gram, flu = _DEMO_EVAL[k]
+        crit = re.search(r"RUBRIC CRITERIA \(score each 1-5\): (.*)", prompt)
+        names = [c.strip() for c in crit.group(1).split(",")] if crit else ["Technical accuracy", "Communication"]
+        base = max(1, min(5, round(pct / 20)))
+        rub = [RubricScore(criterion=c, score=max(1, min(5, base + (1 if j % 3 == 0 else -1 if j % 3 == 2 else 0)))) for j, c in enumerate(names)]
+        return AnswerEval(verdict=verdict, correctness=pct, feedback=fb, ideal_answer=_DEMO_Q[k][2], rubric=rub,
+                          grammar=[GrammarFix(wrong=w, right=r, why=y) for w, r, y in gram], fluency=flu, needs_follow_up=False)
+    return FinalReport(overall=74, recommendation="Shortlist",
+                       summary="Solid fundamentals in Python, FastAPI and SQL, with answers grounded in a real project. Weaker on HTTP error semantics and on explaining debugging steps clearly. Communication is understandable with a few grammar slips. Worth a technical second round.",
+                       skill_scores=[SkillScore(skill="Python", score=8, note="Well-structured FastAPI project with validation."),
+                                     SkillScore(skill="REST APIs", score=6, note="Picked the wrong status code for a conflict."),
+                                     SkillScore(skill="SQL", score=9, note="Correct JOIN / GROUP BY / HAVING with indexing."),
+                                     SkillScore(skill="Problem solving", score=6, note="Real example, vague steps."),
+                                     SkillScore(skill="Communication", score=7, note="Clear but with tense errors.")],
+                       strengths=["Strong SQL fundamentals", "Explains real project work with concrete detail", "Knows FastAPI validation patterns"],
+                       concerns=["HTTP status code choices", "Debugging explanations lack structure", "Occasional grammar errors"],
+                       next_round_focus=["Live API design exercise", "Debugging walkthrough on a failing test", "Database indexing trade-offs"],
+                       improvements=["Learn the main HTTP status codes and when to use each (400, 401, 403, 404, 409, 422)",
+                                     "Answer debugging and project questions with the STAR structure: situation, task, action, result",
+                                     "Practise past-tense verbs and subject-verb agreement when describing past work",
+                                     "Mention testing (pytest, TestClient) when describing backend projects"],
+                       grammar_score=74, fluency_score=70,
+                       language_summary="Understandable, confident English with a few verb-tense and agreement errors. Answers would benefit from a clearer first-then-finally structure.")

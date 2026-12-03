@@ -1,0 +1,34 @@
+# One command: docker compose up --build   →  http://localhost:8000
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: aria
+      MYSQL_USER: aria
+      MYSQL_PASSWORD: aria_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_pass"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    env_file: backend/.env
+    environment:
+      DATABASE_URL: mysql+pymysql://aria:aria_pass@mysql:3306/aria
+      FAISS_DIR: /data/faiss
+    ports:
+      - "8000:8000"
+    volumes:
+      - faiss_data:/data/faiss
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
+  faiss_data:
