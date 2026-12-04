@@ -61,6 +61,5 @@ def require_hr(user: User = Depends(current_user)) -> User:
 
 
 def require_candidate(user: User = Depends(current_user)) -> User:
-    if user.role != "candidate":
-        raise HTTPException(403, "Candidates only.")
+    """Everyone who signs in takes the same interview flow."""
     return user

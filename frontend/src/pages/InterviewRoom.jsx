@@ -68,7 +68,7 @@ export default function InterviewRoom() {
     qRef.current = text; setPhase("asking"); setStatus(`${nameRef.current} is asking…`);
     await say(text);
     if (!alive.current) return;
-    setPhase("ready"); setStatus(SR ? "Tap “Answer” and speak your answer." : "Type your answer, then press Submit.");
+    setPhase("ready"); setStatus(SR ? "Tap “Answer” and speak. You can also ask me anything." : "Type your answer, then press Submit.");
   }
   const nameRef = useRef("Aria");
 
@@ -125,6 +125,13 @@ export default function InterviewRoom() {
     setTyped(""); setStatus(`${nameRef.current} is checking your answer…`);
     try {
       const r = await api(`/api/my/interviews/${id}/answer`, { body: { answer, mode: SR ? "voice" : "text" } });
+      if (r.chat) {                       // the candidate asked Aria something: she answers, the same question stays open
+        setPhase("asking"); setStatus(`${nameRef.current} is answering your question…`);
+        await say(r.reply);
+        if (!alive.current) return;
+        setPhase("ready"); setStatus(SR ? "Your turn. Tap “Answer” and speak your answer, or ask me something." : "Type your answer, then press Submit.");
+        return;
+      }
       const line = VERDICT_LINE[r.verdict];
       if (r.done) {
         setPhase("done"); setStatus("Interview complete");

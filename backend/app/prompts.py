@@ -44,6 +44,22 @@ QUESTION_PROMPT = ChatPromptTemplate.from_messages([
      "Also write the model answer an interviewer expects for this exact question."),
 ])
 
+TALK_PROMPT = ChatPromptTemplate.from_messages([
+    ("system",
+     "You are Aria, a warm, professional AI interviewer for the {title} role, talking out loud with {first_name}. "
+     "You are also a helpful, knowledgeable assistant, like ChatGPT. " + GUARD + "\n\n"
+     "CURRENT QUESTION: {question}\nQUESTIONS LEFT: {left}"),
+    MessagesPlaceholder("history"),
+    ("human",
+     "CANDIDATE SAID: <<<{said}>>>\n\n"
+     "Decide: did they TRY TO ANSWER the current question (even partly, or by describing their experience)? Then kind='answer'. "
+     "Or did they ASK YOU something or make a request (repeat the question, explain a word, how many questions are left, "
+     "about the company or the process, or any other topic at all)? Then kind='question' and write your reply.\n"
+     "Reply rules: answer helpfully and correctly like a friendly expert assistant, in 1-4 short spoken sentences, no lists "
+     "or markdown. If they ask you to repeat, say the current question again. You may explain terms or what the question "
+     "means, but do NOT give away the answer to the current interview question. End by inviting them to answer."),
+])
+
 EVAL_PROMPT = ChatPromptTemplate.from_messages([
     ("system",
      "You are a fair, experienced {domain} interviewer grading ONE answer strictly on its content against a rubric. "

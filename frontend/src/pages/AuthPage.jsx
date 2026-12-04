@@ -115,7 +115,6 @@ export default function AuthPage() {
               <div className="meterlbl">{SLABEL[s]}</div>
               <Field icon={I.check} id="s-pass2" label="Confirm Password" type="password" value={f.pass2} onChange={set("pass2")} auto="new-password" onKey={capsKey} />
               {caps && <div className="caps">Caps Lock is on</div>}
-              <p className="fhint">Use the email HR shortlisted you with, so your interview shows up.</p>
               <div className="err" role="alert">{err}</div>
               <button className="gbtn" type="submit" disabled={busy}>{busy ? <i className="spin" /> : <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>}Create Account</button>
             </form>
@@ -123,9 +122,9 @@ export default function AuthPage() {
 
           {mode === "forgot" && (
             <div className="cf" key="forgot">
-              <p className="fhint">For your security, passwords are reset by the HR team.</p>
+              <p className="fhint">For your security, passwords can't be reset from this page yet.</p>
               <ol className="steps">
-                <li>Contact the HR person who invited you to the interview.</li>
+                <li>Contact the person who shared this app with you.</li>
                 <li>Tell them the email you signed up with.</li>
                 <li>They'll give you a temporary password. Sign in with it.</li>
               </ol>

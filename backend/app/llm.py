@@ -1,4 +1,5 @@
 """GPT-4o via LangChain, with typed (structured) outputs. MOCK_AI=1 returns fake data for local testing."""
+import re
 from typing import Literal, TypeVar
 
 from pydantic import BaseModel, Field
@@ -25,6 +26,12 @@ class GrammarFix(BaseModel):
 class RubricScore(BaseModel):
     criterion: str
     score: int = Field(ge=1, le=5)
+
+
+class TalkBack(BaseModel):
+    """What the candidate just said: an answer to the interview question, or something they asked Aria."""
+    kind: Literal["answer", "question"] = Field(description="'answer' if they tried to answer the interview question; 'question' if they asked Aria something")
+    reply: str = Field(default="", description="If kind is 'question': Aria's spoken reply, then an invitation to answer. Empty otherwise.")
 
 
 class AnswerEval(BaseModel):
@@ -130,8 +137,47 @@ def _qnum(prompt):
     return (int(m.group(1)), int(m.group(2))) if m else (1, 6)
 
 
+_ASKY = re.compile(r"^\s*(what|why|how|when|where|who|which|can you|could you|would you|will you|do you|does|is it|are you|"
+                   r"please|repeat|say (that|it) again|sorry|pardon|explain|tell me|i (did ?n.t|don.t) (understand|get)|how many)\b", re.I)
+
+
+_GLOSSARY = {   # demo-mode explanations (with an OpenAI key, GPT-4o answers any question)
+    "rest": "REST is a way of designing web APIs: each thing is a resource with a URL, and you use HTTP methods like GET, POST, PUT and DELETE on it.",
+    "api": "An API is a set of rules that lets one program talk to another, for example a frontend asking a backend for data.",
+    "sql": "SQL is the language for working with relational databases: you use it to store, query, join and update data in tables.",
+    "faiss": "FAISS is a library from Meta for fast similarity search over vectors, often used to find the most relevant text in RAG systems.",
+    "rag": "RAG means retrieval-augmented generation: the system first finds relevant documents, then gives them to the language model so its answer is grounded in them.",
+    "docker": "Docker packages an app with everything it needs into a container, so it runs the same way on any machine.",
+    "http": "HTTP is the protocol browsers and servers use to talk: a request with a method and URL, and a response with a status code and body.",
+}
+
+
+def looks_like_question(text: str) -> bool:
+    """Cheap check before asking GPT-4o: speech-to-text has no '?', so look at how the sentence starts."""
+    return text.strip().endswith("?") or bool(_ASKY.search(text))
+
+
 def _mock(schema, prompt):
     import re
+    if schema is TalkBack:
+        said = (re.search(r"CANDIDATE SAID: <<<(.*?)>>>", prompt, re.S) or [None, ""])[1]
+        cur = (re.search(r"CURRENT QUESTION: (.*)", prompt) or [None, ""])[1].strip()
+        left = (re.search(r"QUESTIONS LEFT: (\d+)", prompt) or [None, "?"])[1]
+        low = said.lower()
+        if not looks_like_question(said) or low.startswith(("what i ", "how i ", "why i ", "when i ")):
+            return TalkBack(kind="answer")
+        if re.search(r"repeat|again|pardon|sorry|didn.t (hear|catch)", low):
+            r = f"Of course. Here it is again: {cur}"
+        elif "how many" in low or "left" in low:
+            r = f"There are {left} questions left, including this one. Take your time."
+        elif any(k in low for k in _GLOSSARY) and re.search(r"(what|mean|explain)", low):
+            k = next(k for k in _GLOSSARY if k in low)
+            r = _GLOSSARY[k]
+        elif re.search(r"(understand|explain|mean|clarify)", low):
+            r = "Sure. Just tell me in your own words what you did or how you'd approach it, step by step. A real example from your work is perfect."
+        else:
+            r = "That's a good question. In demo mode I can only give short answers; with the full AI switched on I'd explain it properly."
+        return TalkBack(kind="question", reply=r + " Whenever you're ready, go ahead and answer.")
     if schema is Question:
         i, n = _qnum(prompt)
         k = len(_DEMO_Q) - 1 if i == n else min(i - 1, len(_DEMO_Q) - 2)

@@ -11,6 +11,8 @@ from ..auth import require_candidate
 from ..db import get_db
 from ..models import Interview, Job, User
 from ..resume import extract_text
+from ..llm import TalkBack, looks_like_question, structured
+from ..prompts import TALK_PROMPT, conversation_memory
 
 router = APIRouter(prefix="/api/my", tags=["candidate"])
 _busy: set[int] = set()
@@ -142,6 +144,19 @@ def answer(iv_id: int, body: AnswerIn, db: Session = Depends(get_db), user: User
     text = body.answer.strip()[:5000]
     if not text:
         raise HTTPException(400, "Please give an answer.")
+    # Two-way conversation: if the candidate asked Aria something, she answers it (like an assistant)
+    # and the same interview question stays open. Otherwise the answer is graded as usual.
+    if looks_like_question(text):
+        try:
+            tb = structured(TalkBack, TALK_PROMPT, {
+                "title": iv.job.title, "first_name": iv.candidate_name.split(" ")[0], "question": iv.pending_question["q"],
+                "left": max(1, iv.job.num_questions - len(iv.turns)), "said": text,
+                "history": conversation_memory([{"q": t.question, "a": t.answer, "mode": t.mode} for t in iv.turns]).messages})
+            if tb.kind == "question" and tb.reply.strip():
+                return {"done": False, "chat": True, "reply": tb.reply.strip(), "question": iv.pending_question["q"],
+                        "index": len(iv.turns) + 1, "total": iv.job.num_questions}
+        except Exception:
+            pass   # if the check fails, treat it as an answer
     with _lock:
         if iv.id in _busy:
             raise HTTPException(409, "Still processing your last answer.")
