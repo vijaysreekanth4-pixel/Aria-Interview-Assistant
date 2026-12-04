@@ -4,6 +4,13 @@
 // (When the free SadTalker service is running, InterviewRoom plays its talking video on top instead.)
 export const FACE_URL = "/avatars/aria-wide.jpg";   // wide video-call framing
 
+// Call from a click (e.g. "Start interview") so the browser allows Aria's voice to play later without another click.
+export function unlockAudio() {
+  try { const a = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="); a.volume = 0; a.play().catch(() => {}); } catch {}
+  try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {}
+  try { const C = window.AudioContext || window.webkitAudioContext; if (C) { const c = new C(); c.resume?.(); } } catch {}
+}
+
 export class Aria {
   constructor() { this.ready = false; this.timers = []; this.listeners = []; this.voice = null; this.pulses = []; this.open = 0; this.talking = false;
     if ("speechSynthesis" in window) { const p = () => { this.voice = pickVoice(); }; p(); speechSynthesis.onvoiceschanged = p; } }
@@ -95,8 +102,12 @@ export class Aria {
     if (!("speechSynthesis" in window)) return Promise.resolve();
     return new Promise(resolve => {
       const u = new SpeechSynthesisUtterance(text);
-      if (this.voice) { u.voice = this.voice; u.lang = this.voice.lang; }
-      let gotBoundary = false; const words = [...text.matchAll(/\S+/g)];
+      if (!this.voice) this.voice = pickVoice();
+      if (this.voice) { u.voice = this.voice; u.lang = this.voice.lang; } else u.lang = "en-IN";
+      u.rate = 1;
+      window.__ariaUtter = u;   // keep a reference: Chrome can drop an utterance that gets garbage-collected
+      let gotBoundary = false, finished = false; const words = [...text.matchAll(/\S+/g)];
+      const done = () => { if (finished) return; finished = true; clearInterval(keep); this.clearTimers(); this.emit("idle"); resolve(); };
       u.onstart = () => {
         this.emit("speaking");
         this.timers.push(setTimeout(() => {
@@ -111,14 +122,17 @@ export class Aria {
         const m = words.find(x => x.index >= e.charIndex);
         if (m) this.mouthWord(m[0], Math.max(140, m[0].length * 75));
       };
-      const done = () => { this.clearTimers(); this.emit("idle"); resolve(); };
       u.onend = done; u.onerror = done;
-      speechSynthesis.speak(u);
+      // Chrome stops long sentences after ~15 s unless nudged; also never let the interview hang if no end event arrives
+      const keep = setInterval(() => { if (speechSynthesis.speaking && !speechSynthesis.paused) { speechSynthesis.pause(); speechSynthesis.resume(); } }, 10000);
+      this.timers.push(setTimeout(done, 4000 + text.length * 90));
+      // speaking right after cancel() is silently dropped by Chrome: wait a moment
+      setTimeout(() => { if (!finished) speechSynthesis.speak(u); }, 120);
     });
   }
 
   clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; this.pulses = []; }
-  stop() { this.clearTimers(); if (this.audio) { this.audio.pause(); this.audio = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); this.emit("idle"); }
+  stop() { this.clearTimers(); if (this.audio) { this.audio.pause(); this.audio = null; } if ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); this.emit("idle"); }
   setListening() {}
 }
 

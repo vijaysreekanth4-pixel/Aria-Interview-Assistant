@@ -5,6 +5,7 @@ Video: the SadTalker service in /avatar-service (free on Google Colab), reached 
 Files are cached by a hash of the text, so the same sentence is never generated twice.
 """
 import asyncio
+import os
 import hashlib
 import io
 import threading
@@ -24,7 +25,7 @@ _avatar_health = {"t": 0.0, "ok": False, "info": {}}
 
 
 def media_id(text: str) -> str:
-    return hashlib.sha256(f"{settings.TTS_VOICE}|{settings.AVATAR_SIZE_TAG}|{text}".encode()).hexdigest()[:32]
+    return hashlib.sha256(f"voice2|{settings.TTS_VOICE}|{settings.AVATAR_SIZE_TAG}|{text}".encode()).hexdigest()[:32]
 
 
 def audio_path(mid: str) -> Path:
@@ -50,7 +51,7 @@ def synthesize(text: str) -> tuple[str, bool]:
     path = audio_path(mid)
     if path.exists() and path.stat().st_size > 0:
         return mid, True
-    if settings.MOCK_AI:                                    # offline tests: a silent clip of about the right length
+    if os.getenv("SILENT_TTS") == "1":                      # automated tests only: a silent clip of about the right length
         path.write_bytes(_silent_wav(min(20, 0.4 + len(text) * 0.06)))
         return mid, True
     try:

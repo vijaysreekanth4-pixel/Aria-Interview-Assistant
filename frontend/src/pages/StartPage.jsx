@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import Stepper from "../components/Stepper.jsx";
+import { unlockAudio } from "../components/aria.js";
 
 export default function StartPage() {
   const nav = useNavigate();
@@ -25,6 +26,7 @@ export default function StartPage() {
   }
   async function start() {
     if (!role) return setErr("Choose a role to continue.");
+    unlockAudio();   // this click lets Aria's voice play in the interview
     setErr(""); setBusy("Preparing your interview…");
     try {
       const r = await api("/api/my/interviews", { body: { resume_text: resume.text, title: role.title, domain: role.domain, skills: role.skills } });

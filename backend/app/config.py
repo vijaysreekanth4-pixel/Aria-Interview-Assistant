@@ -56,7 +56,7 @@ class Settings:
     # Several interviewers: a different one for each interview. Comma-separated "avatarId:Name:voiceId"
     # (Name and voiceId optional), e.g. ANAM_AVATARS=0caf...:Aria,1234...:Rahul:<voice-id>
     ANAM_AVATARS: list[tuple[str, str, str]] = [tuple((x.split(":") + ["", ""])[:3]) for x in os.getenv("ANAM_AVATARS", "").replace(" ", "").split(",") if x]
-    ANAM_VOICE_ID: str = os.getenv("ANAM_VOICE_ID", "").strip()
+    ANAM_VOICE_ID: str = os.getenv("ANAM_VOICE_ID", "de23e340-1416-4dd8-977d-065a7ca11697").strip()   # Anam requires a voice; this is their standard female voice
     ANAM_AVATAR_MODEL: str = os.getenv("ANAM_AVATAR_MODEL", "").strip()   # optional, e.g. cara-4.1-express
     ANAM_API_URL: str = os.getenv("ANAM_API_URL", "https://api.anam.ai")
     MEDIA_DIR: Path = Path(os.getenv("MEDIA_DIR", str(BASE_DIR / "data" / "media")))

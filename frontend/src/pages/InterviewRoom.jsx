@@ -7,7 +7,6 @@ import { useAuth } from "../App.jsx";
 import { api } from "../api.js";
 import { Aria } from "../components/aria.js";
 import { AnamAria } from "../components/anam.js";
-import Stepper from "../components/Stepper.jsx";
 
 const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 const VERDICT_LINE = { "Correct": "That's correct.", "Partly correct": "That's partly correct.", "Incorrect": "That's not correct." };
@@ -22,6 +21,7 @@ export default function InterviewRoom() {
   const [status, setStatus] = useState("Connecting to Aria…");
   const [speaking, setSpeaking] = useState(false);
   const [anamLive, setAnamLive] = useState(false);
+  const [anamErr, setAnamErr] = useState("");
   const [videoUrl, setVideoUrl] = useState(null);
   const [name, setName] = useState("Aria");
   const [progress, setProgress] = useState({ index: 0, total: 0 });
@@ -83,7 +83,7 @@ export default function InterviewRoom() {
       if (cfg.anam_enabled) {
         const a = new AnamAria(); anamRef.current = a; a.onState(s => setSpeaking(s === "speaking"));
         try { await a.start("anamvid", id); if (alive.current) { setAnamLive(true); nameRef.current = a.name; setName(a.name); } }
-        catch (e) { console.warn("Anam avatar unavailable", e); a.dispose(); anamRef.current = null; }
+        catch (e) { console.warn("Anam avatar unavailable", e); setAnamErr(e?.message || String(e)); a.dispose(); anamRef.current = null; }
       }
       try {
         const r = await api(`/api/my/interviews/${id}/start`, { method: "POST" });
@@ -167,8 +167,7 @@ export default function InterviewRoom() {
 
   return (
     <section className="studio">
-      <Stepper step={3} />
-      <div className={`panel callroom ${speaking ? "speaking" : ""} ${phase === "listening" ? "listening" : ""}`}>
+      <div className={`callroom ${speaking ? "speaking" : ""} ${phase === "listening" ? "listening" : ""}`}>
         <div className="stage3d">
           <div className="avatar3d" ref={avatarEl} />
           <video id="anamvid" className="talkvid" autoPlay playsInline style={{ display: anamLive ? "block" : "none" }} />
@@ -181,8 +180,10 @@ export default function InterviewRoom() {
             <div className="pipname">{muted && "🔇 "}You</div>
           </div>
           <div className="frame" />
+          {anamErr && <div className="anamerr" role="status">Live avatar couldn't start: {anamErr}</div>}
         </div>
 
+        <div className="dock">
         <div className="status" aria-live="polite">{status}</div>
         {progress.total > 0 && <div className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, ((progress.index - 1) / progress.total) * 100)}%` }} /></div>}
         {!SR && phase === "ready" && <textarea className="typed" value={typed} onChange={e => setTyped(e.target.value)} placeholder="Voice input isn't available in this browser. Type your answer here." />}
@@ -197,6 +198,7 @@ export default function InterviewRoom() {
           <button className={`btn primary ansbtn ${phase === "listening" ? "rec" : ""}`} onClick={submit} disabled={!["ready", "listening"].includes(phase)}>
             {phase === "listening" && <span className="dot" />}{btnLabel}
           </button>
+        </div>
         </div>
       </div>
 
